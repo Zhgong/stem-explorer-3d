@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildTreeFromModel, AssemblyNode } from './treeUtils';
 
-// Base Data Model (will be dynamically overwritten by GLB if successful)
-let assemblyData = {
+// Base Data Model
+let assemblyData: AssemblyNode = {
   id: 'root',
   name: 'Industrial Assembly',
   type: 'assembly',
@@ -11,27 +12,30 @@ let assemblyData = {
 };
 
 // SVG Icons
-const icons = {
+const icons: Record<string, string> = {
   assembly: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>`,
   part: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>`
 };
 
 // DOM Elements
-const treeContainer = document.getElementById('part-tree');
-const propertiesTable = document.getElementById('properties-table');
-const selectedPartLabel = document.getElementById('selected-part-label');
-const partNumberInput = document.querySelector('.input-field.data-mono');
-const explodeSlider = document.getElementById('explode-slider');
-const viewBtns = document.querySelectorAll('.hud-panel.bottom-center .btn-icon');
-const canvasContainer = document.querySelector('.viewport-canvas');
-const uploadInput = document.getElementById('upload-glb');
-const themeToggle = document.getElementById('theme-toggle');
+const treeContainer = document.getElementById('part-tree') as HTMLUListElement;
+const propertiesTable = document.getElementById('properties-table') as HTMLTableSectionElement;
+const selectedPartLabel = document.getElementById('selected-part-label') as HTMLSpanElement;
+const partNumberInput = document.querySelector('.input-field.data-mono') as HTMLInputElement;
+const explodeSlider = document.getElementById('explode-slider') as HTMLInputElement;
+const viewBtns = document.querySelectorAll('.hud-panel.bottom-center .btn-icon') as NodeListOf<HTMLButtonElement>;
+const canvasContainer = document.querySelector('.viewport-canvas') as HTMLDivElement;
+const uploadInput = document.getElementById('upload-glb') as HTMLInputElement;
+const themeToggle = document.getElementById('theme-toggle') as HTMLButtonElement;
 
 // Three.js Globals
-let scene, camera, renderer, controls;
-let partsMeshes = {}; // Store meshes for explosion logic
-let loadedModel;
-let currentModelUrl = '/model.glb';
+let scene: THREE.Scene;
+let camera: THREE.PerspectiveCamera;
+let renderer: THREE.WebGLRenderer;
+let controls: OrbitControls;
+let partsMeshes: Record<string, THREE.Mesh> = {};
+let loadedModel: THREE.Group | null = null;
+let currentModelUrl: string = '/model.glb';
 
 // Initialize
 function init() {
@@ -44,7 +48,7 @@ function init() {
 }
 
 // Render Part Tree
-function renderTree(nodes, container) {
+function renderTree(nodes: AssemblyNode[], container: HTMLElement) {
   nodes.forEach(node => {
     const li = document.createElement('li');
     
@@ -73,44 +77,52 @@ function renderTree(nodes, container) {
 }
 
 // Handle Part Selection
-function selectPart(part) {
-  selectedPartLabel.textContent = part.name.substring(0, 20);
-  partNumberInput.value = `ID-${part.id.substring(0,6).toUpperCase()}`;
+function selectPart(part: AssemblyNode) {
+  if (selectedPartLabel) selectedPartLabel.textContent = part.name.substring(0, 20);
+  if (partNumberInput) partNumberInput.value = `ID-${part.id.substring(0,6).toUpperCase()}`;
   
-  propertiesTable.innerHTML = '';
-  
-  const props = part.properties || { 'Type': part.type, 'Status': 'OK' };
-  
-  Object.entries(props).forEach(([key, value]) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td class="data-mono">${key}</td>
-      <td class="data-mono" style="color: var(--primary);">${value}</td>
-    `;
-    propertiesTable.appendChild(tr);
-  });
+  if (propertiesTable) {
+    propertiesTable.innerHTML = '';
+    
+    const props = part.properties || { 'Type': part.type, 'Status': 'OK' };
+    
+    Object.entries(props).forEach(([key, value]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="data-mono">${key}</td>
+        <td class="data-mono" style="color: var(--primary);">${value}</td>
+      `;
+      propertiesTable.appendChild(tr);
+    });
+  }
 
   // Highlight mesh in 3D
   Object.values(partsMeshes).forEach(mesh => {
-    if (mesh.material && mesh.material.emissive) {
-      mesh.material.emissive.setHex(0x000000); // Reset highlight
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (mat && mat.emissive) {
+      mat.emissive.setHex(0x000000); // Reset highlight
     }
   });
 
   // Highlight specific part if it exists
   const targetMesh = partsMeshes[part.id];
-  if (targetMesh && targetMesh.material && targetMesh.material.emissive) {
-    targetMesh.material.emissive.setHex(0x005fb8); // Industrial Blue glow
+  if (targetMesh) {
+    const mat = targetMesh.material as THREE.MeshStandardMaterial;
+    if (mat && mat.emissive) {
+      mat.emissive.setHex(0x005fb8); // Industrial Blue glow
+    }
   } else if (part.children) {
-      // highlight all children if assembly
       highlightChildren(part);
   }
 }
 
-function highlightChildren(node) {
+function highlightChildren(node: AssemblyNode) {
     const mesh = partsMeshes[node.id];
-    if (mesh && mesh.material && mesh.material.emissive) {
-        mesh.material.emissive.setHex(0x005fb8);
+    if (mesh) {
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat && mat.emissive) {
+            mat.emissive.setHex(0x005fb8);
+        }
     }
     if (node.children) {
         node.children.forEach(highlightChildren);
@@ -161,14 +173,18 @@ function initThreeJS() {
   });
 }
 
-function loadRealModel(url = '/model.glb') {
+function loadRealModel(url: string = '/model.glb') {
   if (loadedModel) {
     scene.remove(loadedModel);
     loadedModel.traverse(child => {
-        if (child.isMesh) {
-            child.geometry.dispose();
-            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-            else child.material.dispose();
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+            mesh.geometry.dispose();
+            if (Array.isArray(mesh.material)) {
+              mesh.material.forEach(m => m.dispose());
+            } else {
+              mesh.material.dispose();
+            }
         }
     });
     loadedModel = null;
@@ -185,7 +201,7 @@ function loadRealModel(url = '/model.glb') {
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z);
     
-    // Scale to fit viewport (max dim around 20)
+    // Scale to fit viewport
     const scale = 20 / maxDim;
     loadedModel.scale.set(scale, scale, scale);
     loadedModel.position.sub(center.multiplyScalar(scale));
@@ -194,19 +210,20 @@ function loadRealModel(url = '/model.glb') {
 
     // Apply materials and record original positions
     loadedModel.traverse((child) => {
-      if (child.isMesh) {
-        partsMeshes[child.uuid] = child;
-        child.userData.originalPosition = child.position.clone();
-        child.userData.explodeVector = new THREE.Vector3(
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) {
+        partsMeshes[mesh.uuid] = mesh;
+        mesh.userData.originalPosition = mesh.position.clone();
+        mesh.userData.explodeVector = new THREE.Vector3(
           Math.random() - 0.5,
           Math.random() - 0.5,
           Math.random() - 0.5
-        ).normalize().multiplyScalar(15); // Base explosion distance
+        ).normalize().multiplyScalar(15); 
         
-        child.material = new THREE.MeshStandardMaterial({
-          color: 0x9ca1af, // Lighter industrial aluminum
-          metalness: 0.4,  // Reduced so it diffuses more light
-          roughness: 0.6   // Increased for a matte aluminum finish
+        mesh.material = new THREE.MeshStandardMaterial({
+          color: 0x9ca1af,
+          metalness: 0.4,
+          roughness: 0.6
         });
       }
     });
@@ -216,62 +233,49 @@ function loadRealModel(url = '/model.glb') {
     assemblyData.children = buildTreeFromModel(loadedModel);
     
     // Render tree
-    treeContainer.innerHTML = '';
-    renderTree(assemblyData.children, treeContainer);
+    if (treeContainer) {
+      treeContainer.innerHTML = '';
+      renderTree(assemblyData.children, treeContainer);
+    }
     
-    document.querySelector('.headline-md').textContent = "Industrial Assembly";
+    const titleEl = document.querySelector('.headline-md');
+    if (titleEl) titleEl.textContent = "Industrial Assembly";
     
   }, undefined, (error) => {
-    console.error(error);
+    console.error("Error loading model", error);
   });
-}
-
-function buildTreeFromModel(object) {
-  const nodes = [];
-  object.children.forEach(child => {
-    if (child.isMesh || child.children.length > 0) {
-      const node = {
-        id: child.uuid,
-        name: child.name || (child.isMesh ? 'Mesh Part' : 'Sub-Assembly'),
-        type: child.isMesh ? 'part' : 'assembly',
-        properties: {
-          'Type': child.isMesh ? 'Component' : 'Group',
-          'Vertices': child.isMesh ? child.geometry.attributes.position.count : 'N/A'
-        },
-        children: child.children.length > 0 ? buildTreeFromModel(child) : []
-      };
-      nodes.push(node);
-    }
-  });
-  return nodes;
 }
 
 // Setup Event Listeners
 function setupEventListeners() {
   // Explode slider
-  explodeSlider.addEventListener('input', (e) => {
-    const val = e.target.value / 100; // 0 to 1
-    
-    // Animate the explosion radially
-    Object.values(partsMeshes).forEach(mesh => {
-        if(mesh.userData.originalPosition && mesh.userData.explodeVector) {
-            mesh.position.copy(mesh.userData.originalPosition).addScaledVector(mesh.userData.explodeVector, val);
-        }
+  if (explodeSlider) {
+    explodeSlider.addEventListener('input', (e) => {
+      const target = e.target as HTMLInputElement;
+      const val = parseFloat(target.value) / 100;
+      
+      Object.values(partsMeshes).forEach(mesh => {
+          if(mesh.userData.originalPosition && mesh.userData.explodeVector) {
+              mesh.position.copy(mesh.userData.originalPosition).addScaledVector(mesh.userData.explodeVector, val);
+          }
+      });
+      
+      if (val > 0) {
+        explodeSlider.style.boxShadow = '0 0 8px 0px rgba(245, 124, 0, 0.4)';
+      } else {
+        explodeSlider.style.boxShadow = 'none';
+      }
     });
-    
-    if (val > 0) {
-      explodeSlider.style.boxShadow = '0 0 8px 0px rgba(245, 124, 0, 0.4)';
-    } else {
-      explodeSlider.style.boxShadow = 'none';
-    }
-  });
+  }
 
   // View control buttons
   viewBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       if(btn.title === "Reset View") {
-        explodeSlider.value = 0;
-        explodeSlider.dispatchEvent(new Event('input'));
+        if (explodeSlider) {
+          explodeSlider.value = "0";
+          explodeSlider.dispatchEvent(new Event('input'));
+        }
         camera.position.set(20, 15, 30);
         controls.target.set(0,0,0);
         return;
@@ -284,8 +288,9 @@ function setupEventListeners() {
 
       const isWireframe = btn.title === "Wireframe";
       Object.values(partsMeshes).forEach(mesh => {
-        if (mesh.material) {
-          mesh.material.wireframe = isWireframe;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat) {
+          mat.wireframe = isWireframe;
         }
       });
     });
@@ -294,7 +299,8 @@ function setupEventListeners() {
   // Handle file upload
   if (uploadInput) {
     uploadInput.addEventListener('change', (event) => {
-      const file = event.target.files[0];
+      const target = event.target as HTMLInputElement;
+      const file = target.files?.[0];
       if (!file) return;
 
       if (currentModelUrl && currentModelUrl !== '/model.glb') {
@@ -304,12 +310,17 @@ function setupEventListeners() {
       const url = URL.createObjectURL(file);
       currentModelUrl = url;
       
-      explodeSlider.value = 0;
-      explodeSlider.dispatchEvent(new Event('input'));
-      document.getElementById('model-id').textContent = `Model: ${file.name}`;
+      if (explodeSlider) {
+        explodeSlider.value = "0";
+        explodeSlider.dispatchEvent(new Event('input'));
+      }
+      const modelIdEl = document.getElementById('model-id');
+      if (modelIdEl) {
+        modelIdEl.textContent = `Model: ${file.name}`;
+      }
       
       loadRealModel(url);
-      event.target.value = '';
+      target.value = '';
     });
   }
 
@@ -324,8 +335,8 @@ function setupEventListeners() {
 
 function animate() {
   requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
+  if (controls) controls.update();
+  if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
 document.addEventListener('DOMContentLoaded', init);
