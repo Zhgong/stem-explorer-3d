@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Precision Screw 3D Explorer</title>
+    
+    <!-- Import standard fonts from Google Fonts as specified in the design -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="app-container" id="app">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h2 class="headline-md">Ball Screw Assembly</h2>
+          <div class="label-caps">Model ID: BS-X900-REV2</div>
+        </div>
+        <div class="sidebar-content">
+          <ul class="tree-nav" id="part-tree">
+            <!-- Populated via JS -->
+          </ul>
+        </div>
+        <div class="sidebar-header" style="border-top: 1px solid var(--outline-variant); border-bottom: none;">
+          <div class="label-caps" style="margin-bottom: 8px;">Explosion View</div>
+          <div class="slider-container">
+            <input type="range" min="0" max="100" value="0" class="slider-track" id="explode-slider">
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Viewport -->
+      <main class="viewport-area">
+        <div class="viewport-canvas"></div>
+        <div class="model-placeholder">
+          <span class="data-mono">3D Viewport Target</span>
+        </div>
+
+        <!-- Floating HUD Panel for View Controls -->
+        <div class="hud-panel bottom-center">
+          <button class="btn-icon active" title="Solid Mode">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          </button>
+          <button class="btn-icon" title="Wireframe">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+          </button>
+          <button class="btn-icon" title="Reset View">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          </button>
+        </div>
+
+        <!-- Floating HUD Panel for Properties -->
+        <div class="hud-panel right-top">
+          <div class="hud-panel-header">
+            <h3 class="body-lg" style="margin: 0;">Properties</h3>
+            <span class="label-caps" id="selected-part-label">Nut Assembly</span>
+          </div>
+          <div class="hud-panel-content">
+            
+            <div class="input-group">
+              <label class="input-label data-mono">Part Number</label>
+              <input type="text" class="input-field data-mono" value="NT-400X" readonly>
+            </div>
+            
+            <table class="tech-table">
+              <thead>
+                <tr>
+                  <th class="label-caps">Property</th>
+                  <th class="label-caps">Value</th>
+                </tr>
+              </thead>
+              <tbody id="properties-table">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+            
+            <button class="btn btn-primary" style="margin-top: 8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              Export STEP
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
