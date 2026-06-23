@@ -6,7 +6,7 @@ import { buildTreeFromModel, AssemblyNode } from './treeUtils';
 // Base Data Model
 let assemblyData: AssemblyNode = {
   id: 'root',
-  name: 'Industrial Assembly',
+  name: '3D Model',
   type: 'assembly',
   children: []
 };
@@ -252,7 +252,7 @@ function loadRealModel(url: string = '/protein.glb') {
     });
 
     // Build dynamic tree
-    assemblyData.name = "Industrial Assembly";
+    assemblyData.name = "3D Model";
     assemblyData.children = buildTreeFromModel(loadedModel);
     
     // Render tree
@@ -262,7 +262,7 @@ function loadRealModel(url: string = '/protein.glb') {
     }
     
     const titleEl = document.querySelector('.headline-md');
-    if (titleEl) titleEl.textContent = "Industrial Assembly";
+    if (titleEl) titleEl.textContent = "3D Model";
     
   }, undefined, (error) => {
     console.error("Error loading model", error);
