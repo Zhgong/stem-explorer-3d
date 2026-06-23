@@ -1,47 +1,13 @@
-// Data Models for Precision Screw 3D Explorer
-const assemblyData = {
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Base Data Model (will be dynamically overwritten by GLB if successful)
+let assemblyData = {
   id: 'root',
-  name: 'Ball Screw Assembly',
+  name: 'Industrial Assembly',
   type: 'assembly',
-  children: [
-    {
-      id: 'part-1',
-      name: 'Screw Shaft',
-      type: 'part',
-      properties: {
-        'Material': 'High Carbon Steel',
-        'Length': '450 mm',
-        'Diameter': '25 mm',
-        'Lead': '5 mm',
-        'Weight': '1.2 kg'
-      }
-    },
-    {
-      id: 'part-2',
-      name: 'Nut Assembly',
-      type: 'assembly',
-      properties: {
-        'Material': 'Alloy Steel',
-        'Type': 'Flanged Double Nut',
-        'Dynamic Load': '12.5 kN',
-        'Static Load': '25.0 kN'
-      },
-      children: [
-        { id: 'part-2-1', name: 'Nut Body', type: 'part' },
-        { id: 'part-2-2', name: 'Steel Balls', type: 'part', count: 120 },
-        { id: 'part-2-3', name: 'Wipers', type: 'part' },
-      ]
-    },
-    {
-      id: 'part-3',
-      name: 'Support Blocks',
-      type: 'assembly',
-      children: [
-        { id: 'part-3-1', name: 'Fixed End (BK)', type: 'part' },
-        { id: 'part-3-2', name: 'Supported End (BF)', type: 'part' }
-      ]
-    }
-  ]
+  children: []
 };
 
 // SVG Icons
@@ -57,12 +23,21 @@ const selectedPartLabel = document.getElementById('selected-part-label');
 const partNumberInput = document.querySelector('.input-field.data-mono');
 const explodeSlider = document.getElementById('explode-slider');
 const viewBtns = document.querySelectorAll('.hud-panel.bottom-center .btn-icon');
+const canvasContainer = document.querySelector('.viewport-canvas');
+
+// Three.js Globals
+let scene, camera, renderer, controls;
+let partsMeshes = {}; // Store meshes for explosion logic
+let loadedModel;
 
 // Initialize
 function init() {
-  renderTree(assemblyData.children, treeContainer);
-  selectPart(assemblyData.children[1]); // Default select Nut Assembly
+  const placeholder = document.querySelector('.model-placeholder');
+  if (placeholder) placeholder.remove();
+
+  initThreeJS();
   setupEventListeners();
+  animate();
 }
 
 // Render Part Tree
@@ -72,7 +47,7 @@ function renderTree(nodes, container) {
     
     const itemDiv = document.createElement('div');
     itemDiv.className = 'tree-item';
-    itemDiv.innerHTML = `${icons[node.type]} <span class="body-md">${node.name}</span>`;
+    itemDiv.innerHTML = `${icons[node.type]} <span class="body-md">${node.name.length > 25 ? node.name.substring(0,25)+'...' : node.name}</span>`;
     itemDiv.dataset.id = node.id;
     itemDiv.onclick = (e) => {
       e.stopPropagation();
@@ -96,8 +71,8 @@ function renderTree(nodes, container) {
 
 // Handle Part Selection
 function selectPart(part) {
-  selectedPartLabel.textContent = part.name;
-  partNumberInput.value = `ID-${part.id.toUpperCase()}`;
+  selectedPartLabel.textContent = part.name.substring(0, 20);
+  partNumberInput.value = `ID-${part.id.substring(0,6).toUpperCase()}`;
   
   propertiesTable.innerHTML = '';
   
@@ -111,16 +86,161 @@ function selectPart(part) {
     `;
     propertiesTable.appendChild(tr);
   });
+
+  // Highlight mesh in 3D
+  Object.values(partsMeshes).forEach(mesh => {
+    if (mesh.material && mesh.material.emissive) {
+      mesh.material.emissive.setHex(0x000000); // Reset highlight
+    }
+  });
+
+  // Highlight specific part if it exists
+  const targetMesh = partsMeshes[part.id];
+  if (targetMesh && targetMesh.material && targetMesh.material.emissive) {
+    targetMesh.material.emissive.setHex(0x005fb8); // Industrial Blue glow
+  } else if (part.children) {
+      // highlight all children if assembly
+      highlightChildren(part);
+  }
+}
+
+function highlightChildren(node) {
+    const mesh = partsMeshes[node.id];
+    if (mesh && mesh.material && mesh.material.emissive) {
+        mesh.material.emissive.setHex(0x005fb8);
+    }
+    if (node.children) {
+        node.children.forEach(highlightChildren);
+    }
+}
+
+// Three.js Initialization
+function initThreeJS() {
+  const width = canvasContainer.clientWidth;
+  const height = canvasContainer.clientHeight;
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+  camera.position.set(20, 15, 30);
+
+  renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  canvasContainer.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+
+  const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  directionalLight.position.set(10, 20, 15);
+  scene.add(directionalLight);
+
+  const backLight = new THREE.DirectionalLight(0xa8c8ff, 0.4); 
+  backLight.position.set(-10, -20, -15);
+  scene.add(backLight);
+
+  loadRealModel();
+
+  // Handle Resize
+  window.addEventListener('resize', () => {
+    const w = canvasContainer.clientWidth;
+    const h = canvasContainer.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+}
+
+function loadRealModel() {
+  const loader = new GLTFLoader();
+  loader.load('/model.glb', (gltf) => {
+    loadedModel = gltf.scene;
+    
+    // Normalize model scale and position
+    const box = new THREE.Box3().setFromObject(loadedModel);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z);
+    
+    // Scale to fit viewport (max dim around 20)
+    const scale = 20 / maxDim;
+    loadedModel.scale.set(scale, scale, scale);
+    loadedModel.position.sub(center.multiplyScalar(scale));
+    
+    scene.add(loadedModel);
+
+    // Apply materials and record original positions
+    loadedModel.traverse((child) => {
+      if (child.isMesh) {
+        partsMeshes[child.uuid] = child;
+        child.userData.originalPosition = child.position.clone();
+        child.userData.explodeVector = new THREE.Vector3(
+          Math.random() - 0.5,
+          Math.random() - 0.5,
+          Math.random() - 0.5
+        ).normalize().multiplyScalar(15); // Base explosion distance
+        
+        child.material = new THREE.MeshStandardMaterial({
+          color: 0x8c919d, // Outline grey
+          metalness: 0.8,
+          roughness: 0.3
+        });
+      }
+    });
+
+    // Build dynamic tree
+    assemblyData.name = "Industrial Assembly";
+    assemblyData.children = buildTreeFromModel(loadedModel);
+    
+    // Render tree
+    treeContainer.innerHTML = '';
+    renderTree(assemblyData.children, treeContainer);
+    
+    document.querySelector('.headline-md').textContent = "Industrial Assembly";
+    
+  }, undefined, (error) => {
+    console.error(error);
+  });
+}
+
+function buildTreeFromModel(object) {
+  const nodes = [];
+  object.children.forEach(child => {
+    if (child.isMesh || child.children.length > 0) {
+      const node = {
+        id: child.uuid,
+        name: child.name || (child.isMesh ? 'Mesh Part' : 'Sub-Assembly'),
+        type: child.isMesh ? 'part' : 'assembly',
+        properties: {
+          'Type': child.isMesh ? 'Component' : 'Group',
+          'Vertices': child.isMesh ? child.geometry.attributes.position.count : 'N/A'
+        },
+        children: child.children.length > 0 ? buildTreeFromModel(child) : []
+      };
+      nodes.push(node);
+    }
+  });
+  return nodes;
 }
 
 // Setup Event Listeners
 function setupEventListeners() {
   // Explode slider
   explodeSlider.addEventListener('input', (e) => {
-    const val = e.target.value;
-    const placeholder = document.querySelector('.model-placeholder');
-    placeholder.style.transform = `scale(${1 + (val / 100)})`;
-    placeholder.style.opacity = 1 - (val / 200);
+    const val = e.target.value / 100; // 0 to 1
+    
+    // Animate the explosion radially
+    Object.values(partsMeshes).forEach(mesh => {
+        if(mesh.userData.originalPosition && mesh.userData.explodeVector) {
+            mesh.position.copy(mesh.userData.originalPosition).addScaledVector(mesh.userData.explodeVector, val);
+        }
+    });
     
     if (val > 0) {
       explodeSlider.style.boxShadow = '0 0 8px 0px rgba(245, 124, 0, 0.4)';
@@ -135,15 +255,30 @@ function setupEventListeners() {
       if(btn.title === "Reset View") {
         explodeSlider.value = 0;
         explodeSlider.dispatchEvent(new Event('input'));
+        camera.position.set(20, 15, 30);
+        controls.target.set(0,0,0);
         return;
       }
+      
       viewBtns.forEach(b => {
         if(b.title !== "Reset View") b.classList.remove('active');
       });
       btn.classList.add('active');
+
+      const isWireframe = btn.title === "Wireframe";
+      Object.values(partsMeshes).forEach(mesh => {
+        if (mesh.material) {
+          mesh.material.wireframe = isWireframe;
+        }
+      });
     });
   });
 }
 
-// Boot
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
 document.addEventListener('DOMContentLoaded', init);
