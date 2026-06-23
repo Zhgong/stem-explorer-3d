@@ -24,11 +24,14 @@ const partNumberInput = document.querySelector('.input-field.data-mono');
 const explodeSlider = document.getElementById('explode-slider');
 const viewBtns = document.querySelectorAll('.hud-panel.bottom-center .btn-icon');
 const canvasContainer = document.querySelector('.viewport-canvas');
+const uploadInput = document.getElementById('upload-glb');
+const themeToggle = document.getElementById('theme-toggle');
 
 // Three.js Globals
 let scene, camera, renderer, controls;
 let partsMeshes = {}; // Store meshes for explosion logic
 let loadedModel;
+let currentModelUrl = '/model.glb';
 
 // Initialize
 function init() {
@@ -134,14 +137,15 @@ function initThreeJS() {
   controls.dampingFactor = 0.05;
 
   // Lighting
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-  scene.add(ambientLight);
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
+  hemiLight.position.set(0, 20, 0);
+  scene.add(hemiLight);
 
   const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
   directionalLight.position.set(10, 20, 15);
   scene.add(directionalLight);
 
-  const backLight = new THREE.DirectionalLight(0xa8c8ff, 0.4); 
+  const backLight = new THREE.DirectionalLight(0xa8c8ff, 0.5); 
   backLight.position.set(-10, -20, -15);
   scene.add(backLight);
 
@@ -157,9 +161,22 @@ function initThreeJS() {
   });
 }
 
-function loadRealModel() {
+function loadRealModel(url = '/model.glb') {
+  if (loadedModel) {
+    scene.remove(loadedModel);
+    loadedModel.traverse(child => {
+        if (child.isMesh) {
+            child.geometry.dispose();
+            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+            else child.material.dispose();
+        }
+    });
+    loadedModel = null;
+    partsMeshes = {};
+  }
+
   const loader = new GLTFLoader();
-  loader.load('/model.glb', (gltf) => {
+  loader.load(url, (gltf) => {
     loadedModel = gltf.scene;
     
     // Normalize model scale and position
@@ -187,9 +204,9 @@ function loadRealModel() {
         ).normalize().multiplyScalar(15); // Base explosion distance
         
         child.material = new THREE.MeshStandardMaterial({
-          color: 0x8c919d, // Outline grey
-          metalness: 0.8,
-          roughness: 0.3
+          color: 0x9ca1af, // Lighter industrial aluminum
+          metalness: 0.4,  // Reduced so it diffuses more light
+          roughness: 0.6   // Increased for a matte aluminum finish
         });
       }
     });
@@ -273,6 +290,36 @@ function setupEventListeners() {
       });
     });
   });
+
+  // Handle file upload
+  if (uploadInput) {
+    uploadInput.addEventListener('change', (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (currentModelUrl && currentModelUrl !== '/model.glb') {
+        URL.revokeObjectURL(currentModelUrl);
+      }
+
+      const url = URL.createObjectURL(file);
+      currentModelUrl = url;
+      
+      explodeSlider.value = 0;
+      explodeSlider.dispatchEvent(new Event('input'));
+      document.getElementById('model-id').textContent = `Model: ${file.name}`;
+      
+      loadRealModel(url);
+      event.target.value = '';
+    });
+  }
+
+  // Handle theme toggle
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      document.documentElement.setAttribute('data-theme', isLight ? 'dark' : 'light');
+    });
+  }
 }
 
 function animate() {

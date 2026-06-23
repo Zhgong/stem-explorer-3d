@@ -18,8 +18,20 @@
       <!-- Left Sidebar -->
       <aside class="sidebar">
         <div class="sidebar-header">
-          <h2 class="headline-md">Ball Screw Assembly</h2>
-          <div class="label-caps">Model ID: BS-X900-REV2</div>
+          <h2 class="headline-md" id="assembly-title">Industrial Assembly</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
+            <div class="label-caps" id="model-id" style="max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Model: Default</div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary" id="theme-toggle" style="padding: 4px; margin: 0; width: 28px; display: inline-flex; justify-content: center; align-items: center;" title="Toggle Theme">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+              </button>
+              <label class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px; margin: 0; display: inline-flex; cursor: pointer;">
+                <input type="file" id="upload-glb" accept=".glb,.gltf" style="display: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                Upload
+              </label>
+            </div>
+          </div>
         </div>
         <div class="sidebar-content">
           <ul class="tree-nav" id="part-tree">
