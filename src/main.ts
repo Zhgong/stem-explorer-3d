@@ -35,7 +35,7 @@ let renderer: THREE.WebGLRenderer;
 let controls: OrbitControls;
 let partsMeshes: Record<string, THREE.Mesh> = {};
 let loadedModel: THREE.Group | null = null;
-let currentModelUrl: string = '/model.glb';
+let currentModelUrl: string = '/protein.glb';
 
 // Initialize
 function init() {
@@ -149,6 +149,9 @@ function initThreeJS() {
   controls.dampingFactor = 0.05;
 
   // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+
   const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
   hemiLight.position.set(0, 20, 0);
   scene.add(hemiLight);
@@ -173,7 +176,7 @@ function initThreeJS() {
   });
 }
 
-function loadRealModel(url: string = '/model.glb') {
+function loadRealModel(url: string = '/protein.glb') {
   if (loadedModel) {
     scene.remove(loadedModel);
     loadedModel.traverse(child => {
@@ -220,11 +223,31 @@ function loadRealModel(url: string = '/model.glb') {
           Math.random() - 0.5
         ).normalize().multiplyScalar(15); 
         
-        mesh.material = new THREE.MeshStandardMaterial({
-          color: 0x9ca1af,
-          metalness: 0.4,
-          roughness: 0.6
-        });
+        // Preserve original materials from the GLB!
+        // Just ensure we can use emissive for the "glow" selection effect.
+        if (mesh.material) {
+           if (Array.isArray(mesh.material)) {
+               mesh.material.forEach(m => {
+                 const sm = m as THREE.MeshStandardMaterial;
+                 sm.emissive?.setHex(0x000000);
+                 sm.vertexColors = true;
+                 sm.metalness = 0.1;
+                 sm.roughness = 0.8;
+               });
+           } else {
+               const sm = mesh.material as THREE.MeshStandardMaterial;
+               sm.emissive?.setHex(0x000000);
+               sm.vertexColors = true;
+               sm.metalness = 0.1;
+               sm.roughness = 0.8;
+           }
+        } else {
+           mesh.material = new THREE.MeshStandardMaterial({
+             color: 0x9ca1af,
+             metalness: 0.4,
+             roughness: 0.6
+           });
+        }
       }
     });
 
